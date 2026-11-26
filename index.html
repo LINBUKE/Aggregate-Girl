@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>期末急救包 · 备考画布</title>
+<link rel="stylesheet" href="styles.css?v=112">
+</head>
+<body>
+<div id="app">
+
+  <!-- 顶部栏 -->
+  <header id="topbar">
+    <div class="topbar-left">
+      <div class="logo" title="期末急救包">
+        <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11a2 2 0 0 1 2 2v16a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 1 4 16.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13a2 2 0 0 0-2 2v16a2 2 0 0 1 2-2h4.5a2.5 2.5 0 0 0 2.5-2.5z"/></svg>
+      </div>
+      <span class="brand">期末急救包</span>
+      <span class="brand-sub">备考画布</span>
+      <input id="project-name" value="我的备考计划" spellcheck="false" title="点击重命名">
+      <span class="save-status" id="save-status"></span>
+    </div>
+    <div class="topbar-right">
+      <button class="top-btn" id="btn-guide" title="使用引导">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+        <span>用法</span>
+      </button>
+      <button class="top-btn" id="btn-local" title="本地模型配置（Xiaomi-OCR / Umi-OCR）">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 8h.01M11 8h.01"/></svg>
+        <span>本地配置</span>
+        <i class="local-dot" id="local-dot"></i>
+      </button>
+      <button class="top-btn" id="btn-settings" title="AI 接口设置">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span>AI 设置</span>
+        <i class="setting-dot" id="setting-dot"></i>
+      </button>
+      <button class="icon-btn" id="btn-more" title="更多">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+      </button>
+      <div id="more-menu" class="menu hidden">
+        <button data-action="new">新建画布</button>
+        <button data-action="import">导入 JSON</button>
+        <button data-action="export">导出 JSON</button>
+        <button data-action="quiz">导入题库到画布</button>
+        <button data-action="clear">清空画布</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 画布列表侧边栏（一门课一张画布） -->
+  <aside id="canvas-sidebar" aria-label="画布列表">
+    <div class="cs-head"><span>画布列表</span><button id="cs-toggle" title="收起侧边栏">«</button></div>
+    <div class="cs-list" id="cs-list"></div>
+    <div class="cs-foot">
+      <button id="cs-new">＋ 新建画布</button>
+      <span id="cs-total"></span>
+    </div>
+  </aside>
+  <button id="cs-open" class="cs-open hidden" title="展开画布列表">»</button>
+
+  <!-- 画布舞台 -->
+  <main id="stage">
+    <div id="canvas">
+      <svg id="connections" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>
+      <div id="nodes"></div>
+    </div>
+    <!-- 连线引用标签浮层（HTML，在 canvas 之外 → 不随画布缩放变形） -->
+    <div id="conn-tags"></div>
+
+    <!-- 框选矩形（屏幕坐标，不随画布缩放） -->
+    <div id="marquee" class="hidden"></div>
+
+    <!-- 框选右侧的圆形加号：集合框选的所有文件，生成新节点 -->
+    <div id="sel-plus" class="sel-plus hidden" title="集合框选的所有文件，生成新节点">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="6" x2="12" y2="18"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+    </div>
+
+    <!-- 框选后的浮动工具条（显示在框外） -->
+    <div id="sel-toolbar" class="sel-toolbar hidden">
+      <button class="stb-btn" data-act="arrange" title="整理：按网格自动排列选中的节点">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>整理</span>
+      </button>
+      <button class="stb-btn" data-act="download" title="批量下载：把选中节点的文件打包下载">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
+        <span>批量下载</span>
+      </button>
+      <button class="stb-btn" data-act="group" title="创建分组：把选中节点收进一个分组">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/></svg>
+        <span>创建分组</span>
+      </button>
+    </div>
+
+    <!-- 左侧工具栏 -->
+    <aside id="toolbar">
+      <button class="tool tool-add" id="btn-add" title="添加节点">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+      </button>
+      <div class="tool-sep"></div>
+      <button class="tool active" data-tool="select" title="选择 / 移动">
+        <svg viewBox="0 0 24 24"><path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.95.06z"/></svg>
+      </button>
+      <button class="tool" data-tool="material" title="上传资料（PDF / Xmind / 笔记 / 图片）">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>
+      </button>
+      <button class="tool" data-tool="storage" title="素材库 · 画布全部文件">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
+      <button class="tool" data-tool="fit" title="适应所有内容">
+        <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+    </aside>
+
+    <!-- 小地图 -->
+    <div id="minimap-panel">
+      <div class="minimap-title">小地图<button id="mm-fold" title="折叠">−</button></div>
+      <div id="minimap"><div id="minimap-viewport"></div></div>
+    </div>
+
+    <!-- 底部工具条 -->
+    <div id="bottombar">
+      <button class="bbtn mode active" id="mode-select" title="选中模式">
+        <svg viewBox="0 0 24 24"><path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.95.06z"/></svg>
+      </button>
+      <button class="bbtn mode" id="mode-pan" title="拖动模式 Space">
+        <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 16"/></svg>
+      </button>
+      <span class="bsep"></span>
+      <button class="bbtn" id="btn-zoom-out" title="缩小"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <button class="zoom-label" id="zoom-label" title="点击重置">100%</button>
+      <button class="bbtn" id="btn-zoom-in" title="放大"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <span class="bsep"></span>
+      <button class="bbtn" id="btn-fit" title="适应屏幕"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+      <button class="bbtn" id="btn-eye" title="隐藏连线"><svg viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <span class="bsep"></span>
+      <button class="bbtn" id="btn-undo" title="撤销"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="bbtn" id="btn-redo" title="重做"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    </div>
+
+    <!-- 添加节点面板 -->
+    <div id="add-panel" class="hidden">
+      <div class="add-head">
+        <div class="add-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/></svg><input id="add-search-input" placeholder="搜索节点类型…" autocomplete="off"></div>
+        <button class="add-close" title="关闭">×</button>
+      </div>
+      <div class="add-body" id="add-body"></div>
+      <div class="add-foot">选择节点类型添加到画布 · 拖拽文件到画布可直接上传资料</div>
+    </div>
+
+    <!-- 收纳盒面板（画布全部文件的持久化仓库） -->
+    <!-- 素材库面板（Windows 资源管理器式：导航窗格 + 地址栏 + 命令栏 + 详细信息列表） -->
+    <div id="storage-panel" class="storage-panel hidden">
+      <div class="sp2-head">
+        <span class="sp2-title">素材库
+          <button class="sp2-help" title="素材库：集中存放画布上所有资料。左栏导航，右栏文件列表，双击文件加入画布，拖到左栏文件夹可归类">?</button>
+          <small id="storage-count">0 个文件</small>
+        </span>
+        <div class="sp2-views">
+          <button class="sp2-vbtn" id="sp2-export-mcp" title="导出全部素材到 MCP 资料目录，让外部 AI（Claude/Cursor 等）也能读到">
+            <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          </button>
+          <button class="sp2-vbtn" id="sp2-manage" title="新建文件夹">
+            <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </button>
+          <button class="sp2-close" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="sp2-tabs">
+        <button class="sp2-tab on" data-tab="project">本项目</button>
+        <button class="sp2-tab" data-tab="assets">资产</button>
+      </div>
+      <div class="sp2-searchbar">
+        <div class="sp2-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/></svg><input id="storage-search" placeholder="搜索素材" autocomplete="off"></div>
+        <button class="sp2-filter" id="sp2-filter" title="只看已被节点引用的素材">
+          <svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+        </button>
+        <button class="sp2-addfile" id="sp2-addfile" title="上传素材">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="sp2-explorer">
+        <!-- 左侧导航窗格 -->
+        <nav class="sp2-nav" id="sp2-nav"></nav>
+        <!-- 右侧内容区 -->
+        <div class="sp2-main">
+          <!-- 地址栏 -->
+          <div class="sp2-addr" id="sp2-addr"></div>
+          <!-- 命令栏 -->
+          <div class="sp2-cmd" id="sp2-cmd"></div>
+          <!-- 列标题 -->
+          <div class="sp2-cols" id="sp2-cols"></div>
+          <!-- 文件列表 -->
+          <div class="sp2-body" id="storage-body"></div>
+        </div>
+      </div>
+      <div class="sp2-foot" id="sp2-foot">双击文件加入画布 · 拖到提示词框 @ 引用</div>
+    </div>
+
+    <!-- 素材库弹出菜单（排序 / 查看 / 地址栏下拉） -->
+    <div id="sp2-popup" class="ctx-menu hidden"></div>
+
+    <!-- 素材库分类区右键菜单（内容由脚本生成） -->
+    <div id="cat-menu" class="ctx-menu hidden"></div>
+
+    <!-- 素材条目右键菜单 -->
+    <div id="file-menu" class="ctx-menu hidden"></div>
+
+    <!-- 节点右键菜单 -->
+    <div id="context-menu" class="ctx-menu hidden">
+      <button class="ctx-item" data-action="generate"><span class="ci-ico">✦</span><span>基于所选生成</span></button>
+      <button class="ctx-item" data-action="convert"><span class="ci-ico">⇄</span><span>转换</span></button>
+      <button class="ctx-item" data-action="duplicate"><span class="ci-ico">⧉</span><span>复制节点</span></button>
+      <button class="ctx-item" data-action="rename"><span class="ci-ico">✎</span><span>重命名</span></button>
+      <div class="ctx-sep"></div>
+      <button class="ctx-item danger" data-action="delete"><span class="ci-ico">⌫</span><span>删除节点</span></button>
+    </div>
+
+    <!-- 空白处右键菜单 -->
+    <div id="blank-menu" class="blank-menu hidden">
+      <div class="blank-title">添加节点</div>
+      <button class="blank-item" data-action="material"><span class="bi-ico mat">▤</span><span>上传资料</span></button>
+      <button class="blank-item" data-action="generate"><span class="bi-ico gen">✦</span><span>生成内容</span></button>
+      <button class="blank-item" data-action="teacher"><span class="bi-ico tea">◆</span><span>老师分析</span></button>
+      <div class="ctx-sep"></div>
+      <button class="blank-item" data-action="link"><span class="bi-ico">⌁</span><span>连线模式</span></button>
+      <button class="blank-item" data-action="storage"><span class="bi-ico">▣</span><span>收纳盒</span></button>
+      <button class="blank-item" data-action="fit"><span class="bi-ico">⊞</span><span>适应屏幕</span></button>
+      <button class="blank-item" data-action="paste"><span class="bi-ico">⎘</span><span>粘贴</span></button>
+      <button class="blank-item" data-action="upload"><span class="bi-ico">↑</span><span>上传文件</span></button>
+    </div>
+
+    <!-- 端口单击菜单（基于所选节点生成） -->
+    <div id="port-menu" class="port-menu hidden"></div>
+
+    <!-- 框选加号菜单：基于框选的所有文件生成 -->
+    <div id="sel-gen-menu" class="port-menu sel-gen-menu hidden"></div>
+
+    <!-- 转换设置面板（点击转换节点弹出） -->
+    
+
+    <!-- 默认提示词设置面板（从生成菜单右上角设置进入） -->
+    
+
+    <!-- 本地模型配置面板 -->
+    
+
+    <!-- AI 设置面板 -->
+    
+
+    <!-- 使用引导 -->
+    
+
+    <div id="drop-overlay" class="hidden"><div>松开以把文件加入画布<br><span style="font-size:11px;opacity:.65">自动识别类型 · 多个文件将建为「资料组」</span></div></div>
+  </main>
+    <!-- 浮层面板遮罩（独立于画布，点它关闭当前面板） -->
+    <div id="panel-mask" class="panel-mask hidden"></div>
+
+<div id="convert-panel" class="convert-panel hidden">
+      <div class="cp-head">
+        <span class="cp-icon">⇄</span>
+        <div class="cp-titles"><div class="cp-title">需要怎么转换</div><div class="cp-sub" id="cp-sub">选择转换目标，功能后续补充</div></div>
+        <button class="cp-close" title="关闭">×</button>
+      </div>
+      <div class="cp-body">
+        <div class="cp-mode-row">
+          <div class="cp-mode-info">
+            <b id="cp-mode-title">本地处理</b>
+            <span id="cp-mode-desc">默认关闭使用 AI，文件只在本地处理</span>
+          </div>
+          <button class="cp-toggle" id="cp-use-ai" role="switch" aria-checked="false" title="使用 AI 转换"><i></i></button>
+        </div>
+        <div class="cp-section">转换目标</div>
+        <div class="cp-opts" id="cp-opts"></div>
+        <div id="cp-adv">
+          <div class="cp-section">版面与公式</div>
+          <label class="cp-check"><input type="checkbox" id="cp-layout" checked><span><b>版面还原</b><i>表格转 Markdown · 双栏按列排序</i></span></label>
+          <label class="cp-check"><input type="checkbox" id="cp-latex"><span><b>公式转 LaTeX</b><i>调用 AI，仅处理公式行</i></span></label>
+        </div>
+        <div class="cp-section">补充要求（选填）</div>
+        <textarea id="cp-note" placeholder="例如：保留目录结构、只取前 10 页…"></textarea>
+        <div class="cp-note-tip">本地模式：PDF / 图片走 Xiaomi-OCR 或 Umi-OCR；Word / PPT / Excel / Xmind / 文字笔记直接解析，不占模型。格式复杂的老文件建议另存为新版后转换。</div>
+      </div>
+      <div class="cp-foot"><button class="cp-save" id="cp-save">保存设置</button></div>
+    </div>
+
+<div id="prompt-panel" class="prompt-panel hidden">
+      <div class="pp-head">
+        <span class="pp-title">默认提示词设置</span>
+        <button class="pp-close" title="关闭">×</button>
+      </div>
+      <div class="pp-note">每类节点有专属默认提示词。生成节点时会自动填入对应提示词，<b>直接生成即走默认</b>；改了就走你的版本。</div>
+      <div class="pp-body" id="pp-body"></div>
+      <div class="pp-foot">
+        <button class="pp-reset" title="全部恢复为内置默认">恢复默认</button>
+        <button class="pp-save">保存</button>
+      </div>
+    </div>
+
+<div id="local-panel" class="local-panel hidden">
+      <div class="sp-head"><span>本地配置</span><button class="sp-close" title="关闭">×</button></div>
+      <div class="sp-body">
+        <div class="sp-note">本地模型在本机运行，<b>不消耗 AI 额度</b>。可选 <b>Xiaomi-OCR-0</b>（文档/表格/公式更强）或 <b>Umi-OCR</b>，用于转换里的「图片转 md」「PDF 转 md」。</div>
+        <div class="lc-models">
+          <button class="lc-model" data-model="xiaomi">
+            <span class="lcm-ico">◈</span>
+            <span class="lcm-text"><b>XIAOMI-OCR</b><small>本地 0.8B · 文档/表格/公式</small></span>
+            <span class="lcm-check">✓</span>
+          </button>
+          <button class="lc-model" data-model="umi">
+            <span class="lcm-ico">◉</span>
+            <span class="lcm-text"><b>Umi-OCR</b><small>本地 OCR · 图片/PDF 转 Markdown</small></span>
+            <span class="lcm-check">✓</span>
+          </button>
+        </div>
+        <div class="lc-backend" id="lc-umi-backend">
+          <div class="lcb-row">
+            <i class="lcb-dot" id="lcb-dot"></i>
+            <b id="lcb-title">本地后端</b>
+            <span class="lcb-note" id="lcb-note">检测中…</span>
+          </div>
+          <div class="lcb-actions">
+            <button class="lc-test-btn" id="lcb-start">启动 Umi-OCR</button>
+            <button class="lc-test-btn" id="lcb-open">打开软件目录</button>
+            <button class="lc-test-btn" id="lcb-show">显示 Umi-OCR 窗口</button>
+          </div>
+          <div class="lcb-gpu" id="lcb-gpu"></div>
+        </div>
+        <div class="lc-backend hidden" id="lc-xiaomi">
+          <div class="lcb-row">
+            <i class="lcb-dot" id="lx-dot"></i>
+            <b>Xiaomi-OCR-0</b>
+            <span class="lcb-note" id="lx-note">未检测</span>
+          </div>
+          <div class="lcb-actions">
+            <button class="lc-test-btn" id="lx-start">启动 Xiaomi-OCR</button>
+            <button class="lc-test-btn" id="lx-open">打开模型目录</button>
+          </div>
+          <div class="lcb-gpu" id="lx-device"></div>
+          <div class="lc-gpu-tip" id="lx-tip"></div>
+          <div class="lc-fields"><label>模型目录<input id="lx-path" readonly placeholder="F:\ocr\Xiaomi-OCR-0"></label></div>
+        </div>
+        <div id="lc-umi">
+          <div class="lc-section">OCR 引擎 <span>（对应 Umi-OCR 设置里的「当前接口」）</span></div>
+          <div class="lc-engines" id="lc-engines">
+            <button class="lc-engine on" data-engine="paddle">
+              <span class="lce-ico">▤</span><b>PaddleOCR</b>
+              <small>快 · 已装</small>
+            </button>
+            <button class="lc-engine" data-engine="rapid">
+              <span class="lce-ico">◈</span><b>RapidOCR</b>
+              <small>兼容好 · 易上GPU</small>
+            </button>
+          </div>
+          <div class="lc-gpu-tip" id="lc-engine-tip"></div>
+          <div class="lc-section">GPU 加速 <span>（替换本机推理库，需自行操作）</span></div>
+          <div class="lc-engines" id="lc-accels">
+            <button class="lc-engine on" data-accel="cpu">
+              <span class="lce-ico">▢</span><b>CPU</b>
+              <small>默认 · 稳定</small>
+            </button>
+            <button class="lc-engine" data-accel="cuda">
+              <span class="lce-ico gpu">⚡</span><b>CUDA</b>
+              <small>NVIDIA · GPU</small>
+            </button>
+            <button class="lc-engine" data-accel="directml">
+              <span class="lce-ico gpu">◐</span><b>DirectML</b>
+              <small>AMD/Intel · GPU</small>
+            </button>
+          </div>
+          <div class="lc-gpu-tip" id="lc-gpu-tip"></div>
+          <pre class="lc-cmd-box"><code id="lc-cmd"></code></pre>
+          <button class="lc-copy-btn" id="lc-copy">复制命令</button>
+        </div>
+        <div class="lc-fields">
+          <label>本地后端地址<input id="lc-url" value="http://127.0.0.1:8777" placeholder="http://127.0.0.1:8777"></label>
+          <label id="lc-lang-wrap">识别语言<select id="lc-lang"></select></label>
+        </div>
+        <div class="lc-test">
+          <button class="lc-test-btn" id="lc-test">检测连接与引擎</button>
+          <span class="lc-status" id="lc-status">未检测</span>
+        </div>
+        <div class="sp-note lc-tip">支持范围：<b>PDF / 图片 → md</b>（OCR）、<b>Word(.docx/.doc/.rtf/.odt) → md</b>、<b>PPT(.pptx/.ppt) → md</b>、<b>Excel(.xlsx/.xls) → md</b>、<b>Xmind → md</b>、<b>文字笔记 → md</b>（本地直接解析）。Xiaomi-OCR-0 输出 Markdown + LaTeX；Umi-OCR 输出带版面还原的 Markdown。</div>
+      </div>
+      <div class="sp-foot"><button class="sp-cancel">取消</button><button class="lc-save" id="lc-save">保存配置</button></div>
+    </div>
+
+<div id="settings-panel" class="settings-panel hidden">
+      <div class="sp-head"><span>AI 接口设置</span><button class="sp-close" title="关闭">×</button></div>
+      <div class="sp-body">
+        <div class="sp-note"><b>密钥保存在本机后端</b>（<code>backend-config.json</code>），不写进浏览器；后端未运行时才临时存浏览器。填好可直接生成真实内容。</div>
+        <label>服务商<select id="cfg-provider"></select></label>
+        <div class="sp-provider-tip" id="cfg-provider-tip"></div>
+        <label>接口地址 (OpenAI 兼容)<input id="cfg-base" placeholder="https://api.deepseek.com" value="https://api.deepseek.com"></label>
+        <label>API Key<input id="cfg-key" type="password" placeholder="sk-…" value=""></label>
+        <label>模型名称<input id="cfg-model" list="cfg-model-list" placeholder="deepseek-flash" value="deepseek-flash"></label>
+        <datalist id="cfg-model-list"></datalist>
+        <div class="sp-row"><label>温度<input id="cfg-temp" type="number" min="0" max="2" step="0.1" value="0.7"></label><label>最大 tokens<input id="cfg-maxtok" type="number" min="100" step="100" value="16384"></label></div>
+        <div class="sp-maxtok-hint" id="lc-maxtok-hint"></div>
+        <div class="sp-status-row"><div class="sp-status" id="sp-status">未配置 API Key</div><button class="sp-test" id="cfg-test">测试连接</button></div>
+        <div class="sp-test-result hidden" id="cfg-test-result">
+          <div class="sp-test-msg" id="cfg-test-msg"></div>
+          <button class="sp-fix-model hidden" id="cfg-fix-model">一键修正</button>
+          <div class="sp-test-models" id="cfg-test-models"></div>
+        </div>
+      </div>
+      <div class="sp-foot"><button class="sp-cancel">取消</button><button class="sp-save">保存设置</button></div>
+    </div>
+
+<div id="guide-panel" class="guide-panel hidden">
+      <div class="gp-head"><span>怎么用期末急救包</span><button class="gp-close" title="关闭">×</button></div>
+      <div class="gp-body">
+        <div class="gp-step"><b>1 · 摊开资料</b><span>把笔记、PDF、Xmind、截图拖进画布，每份资料变成一个节点。</span></div>
+        <div class="gp-step"><b>2 · 连起来</b><span>拖动节点右侧的加号，连到另一个节点，表示"用这份资料生成那个结果"。</span></div>
+        <div class="gp-step"><b>3 · 生成方案</b><span>单击加号，可直接基于当前节点生成备考策略、速刷题库、老师分析等。</span></div>
+        <div class="gp-step"><b>4 · 你的 AI</b><span>点右上角「AI 设置」，选服务商并填入自己的 API Key，就能生成真实内容；不填也能用本地 OCR 转换。</span></div>
+      </div>
+      <div class="gp-foot"><button class="gp-ok">知道了</button></div>
+    </div>
+
+
+  <!-- 节点详情面板（右侧栏，单击节点弹出，参考竞品设计） -->
+  <div id="node-detail" class="node-detail hidden">
+    <div class="nd-head">
+      <div class="nd-refs" id="nd-refs"></div>
+      <button class="nd-expand" title="展开 / 缩小">⤢</button>
+      <button class="nd-set" title="设置">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="nd-close" title="关闭">×</button>
+      <div id="nd-settings" class="nd-settings hidden">
+        <div class="nds-title">设置</div>
+        <div class="nds-row"><span>调整大小</span>
+          <div class="nds-sizes">
+            <button data-size="s" title="小">小</button>
+            <button data-size="m" title="中">中</button>
+            <button data-size="l" title="大">大</button>
+            <button data-size="free" title="自由拖拽">自由</button>
+          </div>
+        </div>
+        <div class="nds-row"><span>跟随节点</span><button class="nds-toggle on" data-act="follow"><i></i></button></div>
+        <div class="nds-sep"></div>
+        <button class="nds-item" data-act="duplicate">复制节点</button>
+        <button class="nds-item danger" data-act="delete">删除节点</button>
+      </div>
+    </div>
+    <div class="nd-body">
+      <div id="nd-quiz-actions" class="nd-quiz-actions hidden">
+        <button id="nd-quiz-import" class="ndq-btn primary">导入题库</button>
+        <button id="nd-quiz-help" class="ndq-btn">格式说明</button>
+      </div>
+      <div id="nd-result" class="nd-result hidden">
+        <div class="ndr-head"><b>结果</b><span id="nd-result-meta"></span><button id="nd-result-copy" title="复制结果">复制</button></div>
+        <div id="nd-result-summary" class="ndr-summary"></div>
+        <ul id="nd-result-list" class="ndr-list"></ul>
+        <div id="nd-result-files" class="ndr-files hidden"></div>
+        <pre id="nd-result-md" class="ndr-md hidden"></pre>
+      </div>
+      <div class="nd-label"><b>提示词</b> · 描述你希望怎么处理这个节点<span id="nd-prompt-tag" class="nd-ptag hidden"></span></div>
+      <div class="nd-prompt-wrap" id="nd-prompt-wrap">
+        <textarea id="nd-prompt" placeholder="例如：重点讲解第三章的复合函数求导，配合例题…"></textarea>
+        <span id="nd-caret" class="nd-caret hidden"></span>
+      </div>
+      <div id="nd-mirror" class="nd-mirror hidden"></div>
+    </div>
+    <div class="nd-foot">
+      <button class="nd-addref" title="添加引用节点">＋</button>
+      <button class="nd-folder" title="资料库">▤</button>
+      <span class="nd-hint">单击空白处关闭</span>
+      <button class="nd-gen" id="nd-gen">生成内容</button>
+    </div>
+    <div class="nd-resize" id="nd-resize" title="拖拽调整大小"></div>
+  </div>
+
+  <!-- 题库导入 / 格式说明（v105） -->
+  <div id="quiz-import-panel" class="qi-mask hidden">
+    <div class="qi-card">
+      <div class="qi-head">
+        <span class="qi-ico">◇</span>
+        <div class="qi-titles"><div class="qi-title">导入题库</div><div class="qi-sub" id="qi-sub">支持拖入 JSON 文件，或直接粘贴 JSON 文本</div></div>
+        <button class="qi-close" title="关闭">×</button>
+      </div>
+      <div class="qi-tabs">
+        <button class="qi-tab on" data-tab="import">导入 JSON</button>
+        <button class="qi-tab" data-tab="help">格式说明</button>
+      </div>
+      <div class="qi-body">
+        <div class="qi-pane" data-pane="import">
+          <div id="qi-drop" class="qi-drop">
+            <b>拖拽 JSON 文件到这里</b>
+            <span>或 <button id="qi-pick" class="qi-link">选择文件</button>（.json，最大 10MB）</span>
+            <input type="file" id="qi-file" accept=".json,application/json" class="file-input-offscreen">
+          </div>
+          <textarea id="qi-text" class="qi-text" spellcheck="false" placeholder='在这里粘贴 JSON，例如：{"title":"高数期末","questions":[{"type":"single","q":"题干","opts":["A","B"],"ans":0}]}'></textarea>
+          <div class="qi-actions">
+            <button id="qi-validate" class="qi-btn">校验并预览</button>
+            <button id="qi-confirm" class="qi-btn primary" disabled>确认导入</button>
+            <button id="qi-errlist" class="qi-btn ghost hidden">下载错误清单</button>
+          </div>
+          <div id="qi-preview" class="qi-preview hidden"></div>
+        </div>
+        <div class="qi-pane hidden" data-pane="help">
+          <div class="qi-help">
+            <h4>一、标准结构</h4>
+            <p>顶层是一个 JSON 对象，题头字段都可选，<code>questions</code> 必填。</p>
+            <pre>{
+  "title": "题库名称",
+  "subject": "科目（可选）",
+  "chapter": "章节（可选）",
+  "difficulty": 2,
+  "questions": [ ... ]
+}</pre>
+            <h4>二、极简示例</h4>
+            <pre>{"title":"高数小测","questions":[
+  {"type":"single","q":"1+1=?","opts":["1","2","3"],"ans":1,"exp":"基础运算"}
+]}</pre>
+            <h4>三、5 种题型的答案格式</h4>
+            <table class="qi-tbl">
+              <tr><th>type</th><th>说明</th><th>ans 写法</th></tr>
+              <tr><td>single</td><td>单选，必须有 opts</td><td>选项下标，如 <code>0</code></td></tr>
+              <tr><td>multiple</td><td>多选，必须有 opts</td><td>下标数组，如 <code>[0,2]</code></td></tr>
+              <tr><td>judge</td><td>判断</td><td><code>true</code> / <code>false</code></td></tr>
+              <tr><td>fill</td><td>填空，题干用 ____ 表示空</td><td>文本；多空用数组</td></tr>
+              <tr><td>essay</td><td>简答</td><td>参考答案文本</td></tr>
+            </table>
+            <p>题目字段：<code>type / q / opts / ans / exp / point / difficulty</code>，其中 <code>type / q / ans</code> 必填。</p>
+            <h4>四、完整示例</h4>
+            <pre>{
+  "title": "微分中值定理",
+  "subject": "高等数学",
+  "difficulty": 3,
+  "questions": [
+    {"type":"single","q":"罗尔定理的条件不包括？","opts":["连续","可导","端点相等","二阶可导"],"ans":3,"exp":"不要求二阶可导","point":"罗尔定理","difficulty":2},
+    {"type":"multiple","q":"下列正确的有？","opts":["A 选项","B 选项","C 选项"],"ans":[0,2],"exp":"解析","point":"考点"},
+    {"type":"judge","q":"罗尔定理是拉格朗日定理的特例。","ans":true,"exp":"端点相等时成立"},
+    {"type":"fill","q":"f'(ξ)=____","ans":"(f(b)-f(a))/(b-a)","exp":"平均变化率"},
+    {"type":"essay","q":"简述两个定理的关系。","ans":"参考答案……","exp":"评分要点……"}
+  ]
+}</pre>
+            <h4>五、常见错误</h4>
+            <ul class="qi-errs">
+              <li>用 <code>question</code> / <code>answer</code> 代替 <code>q</code> / <code>ans</code>：能识别，但建议用短字段。</li>
+              <li>单选 <code>ans</code> 写成 "A" / "B"：会按选项自动换算；写数字下标最稳。</li>
+              <li>选择题没有 <code>opts</code> 或少于 2 个：该题会被判为异常。</li>
+              <li>题型写成 <code>choice</code> / <code>填空</code> 之外的生造名：该题会被判为异常。</li>
+              <li>末尾多逗号、引号没闭合、注释：属于 JSON 语法错误，整份无法解析。</li>
+            </ul>
+            <div class="qi-help-foot"><button id="qi-template" class="qi-btn">下载示例模板</button><span>可直接编辑后再导入</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-input" accept=".pdf,.xmind,.md,.txt,.doc,.docx,image/*,application/pdf" multiple class="file-input-offscreen">
+  <div id="toast" class="hidden"></div>
+</div>
+<script src="app.js?v=112"></script>
+</body>
+</html>
