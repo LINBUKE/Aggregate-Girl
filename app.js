@@ -2,6 +2,9 @@
 
 /* ============ 工具 ============ */
 const BACKEND_DEFAULT='http://127.0.0.1:8777';   // 本地后端地址
+// 云端纯浏览器版：从非本机地址打开（部署到公网）→ 不连本地后端，密钥只留在访客自己的浏览器
+const CLOUD_MODE = /^https?:$/.test(location.protocol)
+  && !/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(location.hostname||''));
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -1813,6 +1816,14 @@ function backendUrl(){ return String(localCfg().url||BACKEND_DEFAULT).trim().rep
 async function probeBackend(silent){
   const dot=$('#lcb-dot'), note=$('#lcb-note');
   if(!dot) return null;
+  // 云端纯浏览器版：没有本地后端，也不去探测 127.0.0.1
+  if(CLOUD_MODE){
+    _backendState={backendOnline:false,umiRunning:false,path:'',cloud:true};
+    _xiaomiState={running:false,installed:false,cloud:true};
+    dot.className='lcb-dot off';
+    note.textContent='云端版 · 无本地后端';
+    return _backendState;
+  }
   if(!silent){ dot.className='lcb-dot'; note.textContent='检测中…'; }
   try{
     const r=await fetch(backendUrl()+'/api/status',{method:'GET'});
@@ -3324,6 +3335,11 @@ async function runLocalConvert(n){
   const mode=n.convertMode||'';
   // Word / Xmind / 笔记走纯本地解析，不需要 OCR 服务
   const parseMode=['Word 转 md','Xmind 转 md','笔记转 md','PPT 转 md','Excel 转 md'].includes(mode);
+  // 云端纯浏览器版没有本地 OCR 服务：只保留纯前端解析的格式
+  if(CLOUD_MODE&&!parseMode){
+    toast('云端版不含本地 OCR：PDF / 图片请在本地便携版转换；Word / PPT / Excel / Xmind / 笔记可直接转');
+    return;
+  }
   const cfg=localCfg();
   const useLayout=n.convertLayout!==false;
   const useLatex=!!n.convertLatex;
@@ -4613,6 +4629,14 @@ function syncMaxtokHint(){
 
 /* ============ AI 接口配置（走后端，密钥不出浏览器） ============ */
 async function loadAiCfgFromBackend(){
+  // 云端纯浏览器版：没有后端，配置与密钥只在当前浏览器
+  if(CLOUD_MODE){
+    state.cfg.aiHasKey=!!state.cfg.key;
+    state.cfg.aiKeyMask=state.cfg.key?('••••'+String(state.cfg.key).slice(-4)):'';
+    syncMaxtokHint();
+    syncCfgUI();
+    return;
+  }
   try{
     const r=await fetch(backendUrl()+'/api/ai/config');
     if(!r.ok) return;
@@ -4651,6 +4675,28 @@ async function testAiConn(){
   if(btn) btn.disabled=true;
   if(st){ st.textContent='测试中…'; st.classList.remove('on'); }
   if(box){ box.classList.add('hidden'); }
+  // 云端纯浏览器版：由浏览器直连服务商，密钥不经过任何服务器
+  if(CLOUD_MODE){
+    const cfg=state.cfg||{};
+    if(!cfg.key||!cfg.base){
+      if(st) st.textContent='请先填写接口地址与 API Key';
+      toast('请先填写接口地址与 API Key');
+      if(btn) btn.disabled=false;
+      return;
+    }
+    const res=await callAIDirect([{role:'user',content:'ping'}]);
+    if(res.ok){
+      if(st){ st.textContent='连接成功 · 密钥只在本浏览器'; st.classList.add('on'); }
+      toast('连接成功（浏览器直连，密钥不上传）');
+    }else{
+      const msg=String(res.error||'');
+      const cors=/Failed to fetch|NetworkError|Load failed/i.test(msg);
+      if(st){ st.textContent=cors?'连接失败 · 该服务商可能不允许浏览器直连（CORS）':'连接失败'; st.classList.add('warn'); }
+      toast(cors?'连接失败：该接口可能禁止浏览器直连（CORS），请换用支持的接口地址':('连接失败：'+msg));
+    }
+    if(btn) btn.disabled=false;
+    return;
+  }
   try{
     const r=await fetch(backendUrl()+'/api/ai/test',{method:'POST'});
     const d=await r.json().catch(()=>({}));
@@ -4965,6 +5011,7 @@ async function extractMaterialText(m,onNote,onTick){
 // AI 是否已配置（后端有 Key 或浏览器里有）
 async function aiReady(){
   if(state.cfg&&state.cfg.key&&state.cfg.base) return true;
+  if(CLOUD_MODE) return false;      // 云端版只看浏览器里自己的配置
   try{
     const r=await fetch(backendUrl()+'/api/ai/config');
     const d=await r.json();
@@ -5276,6 +5323,8 @@ async function callAI(prompt,media,typeTitle){
 }
 // 直接发 messages（流水线的摘要 / 汇总复用同一条后端代理链路）
 async function callAIWithMessages(messages){
+  // 云端纯浏览器版：不经过任何服务器，用户自己的 Key 直连服务商
+  if(CLOUD_MODE) return callAIDirect(messages);
   // 1) 优先走本机后端：密钥只存在后端，不经过浏览器
   try{
     const resp=await fetch(backendUrl()+'/api/ai/chat',{
@@ -5634,7 +5683,7 @@ function quizFileUrl(path){
   return backendUrl()+'/'+String(path||'').split('/').map(encodeURIComponent).join('/');
 }
 // 打开 / 下载题库文件：统一读 output.quiz；文件缺失时用内存里的 bank 兜底导出
-function openQuizFile(n,kind){
+async function openQuizFile(n,kind){
   const out=getNodeOutput(n);
   if(!out||out.type!=='quiz') return;
   const q=out.quiz||{};
@@ -5647,6 +5696,17 @@ function openQuizFile(n,kind){
     }else{
       window.open(quizFileUrl(path),'_blank');
     }
+    return;
+  }
+  // 云端纯浏览器版：现场生成刷题网页（不落盘、不上传）
+  if(kind==='html'&&q.bank){
+    try{
+      const html=await quizTemplateHtml(q.bank);
+      const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+      const w=window.open(url,'_blank');
+      if(!w) toast('浏览器拦截了新窗口，请允许弹窗后重试');
+      setTimeout(()=>URL.revokeObjectURL(url),120000);
+    }catch(e){ toast('打开失败：'+String(e&&e.message||e)); }
     return;
   }
   if(kind==='json'&&q.bank){
@@ -5675,8 +5735,8 @@ async function applyBankToQuizNode(n,bank,opts){
     type:'quiz',
     quiz:{
       bank,
-      htmlPath:saved?(QUIZ_DIR+'/'+saved.html):'',
-      jsonPath:saved?(QUIZ_DIR+'/'+saved.json):'',
+      htmlPath:(saved&&!saved.clientOnly)?(QUIZ_DIR+'/'+saved.html):'',
+      jsonPath:(saved&&!saved.clientOnly)?(QUIZ_DIR+'/'+saved.json):'',
       count:bank.questions.length,
       typeStats:quizTypeStats(bank),
       difficultyStats:quizDifficultyStats(bank),
@@ -6012,6 +6072,8 @@ async function saveQuizFiles(n,bank){
   const html=await quizTemplateHtml(bank);
   const base=safeQuizBase(bank.title||n.name);
   const htmlName=base+'.html', jsonName=base+'.json';
+  // 云端纯浏览器版：不落盘、不上传，点「打开网页」时由浏览器现场生成
+  if(CLOUD_MODE) return {dir:'',html:htmlName,json:jsonName,count:bank.questions.length,clientOnly:true};
   await saveQuizText(htmlName,html);
   await saveQuizText(jsonName,JSON.stringify(bank,null,2));
   return {dir:QUIZ_DIR,html:htmlName,json:jsonName,count:bank.questions.length};
@@ -7242,6 +7304,15 @@ $('#settings-panel .sp-save').addEventListener('click',async()=>{
   const temp=parseFloat($('#cfg-temp').value)||0.7;
   const maxtok=parseInt($('#cfg-maxtok').value)||2048;
   state.cfg={ ...state.cfg, base, model, temp, maxtok };
+  // 云端纯浏览器版：密钥只写进本浏览器的 localStorage，绝不发送到任何服务器
+  if(CLOUD_MODE){
+    state.cfg.key=keyIn;
+    state.cfg.aiHasKey=!!keyIn;
+    state.cfg.aiKeyMask=keyIn?('••••'+keyIn.slice(-4)):'';
+    persist(); syncCfgUI(); closeSettings();
+    toast(keyIn?'已保存 · 密钥仅存本浏览器，不会上传':'已保存');
+    return;
+  }
   // 优先把密钥存进本机后端（浏览器不留密钥）
   let inBackend=false;
   try{
@@ -7681,6 +7752,7 @@ async function execCanvasAction(action, p){
 let canvasLoopStarted=false;
 async function canvasLoop(){
   if(canvasLoopStarted) return;
+  if(CLOUD_MODE) return;          // 云端版没有本地后端，不轮询画布指令
   canvasLoopStarted=true;
   for(;;){
     try{
@@ -7705,7 +7777,25 @@ async function canvasLoop(){
 }
 
 /* ============ 启动 ============ */
+// 云端纯浏览器版：改写本地相关文案、禁用本地服务入口（密钥与数据都只在浏览器内）
+function applyCloudModeUI(){
+  if(!CLOUD_MODE) return;
+  const settingsNote=$('#settings-panel .sp-note');
+  if(settingsNote) settingsNote.innerHTML='<b>云端纯浏览器版</b>：API Key 只保存在你自己的浏览器里，<b>不会上传、不会被其他用户看到</b>；换浏览器或清理缓存后需要重填。';
+  const localNote=$('#local-panel .sp-note');
+  if(localNote) localNote.innerHTML='<b>云端纯浏览器版</b>：不含本地 OCR 服务。PDF / 图片转换请使用本地便携版；密钥与画布数据都只存在你自己的浏览器中。';
+  const lcbNote=$('#lcb-note'); if(lcbNote) lcbNote.textContent='云端版 · 无本地后端';
+  const lxNote=$('#lx-note'); if(lxNote) lxNote.textContent='云端版不可用';
+  const lxTip=$('#lx-tip'); if(lxTip) lxTip.innerHTML='<span class="warn">云端版不启动本地模型：所有数据只在你的浏览器中。</span>';
+  ['#lcb-start','#lcb-open','#lcb-show','#lx-start','#lx-open','#lc-test','#lc-save','#sp2-export-mcp'].forEach(sel=>{
+    const el=$(sel); if(!el) return;
+    if('disabled' in el) el.disabled=true;
+    el.title='云端纯浏览器版不可用';
+  });
+  const ld=$('#local-dot'); if(ld) ld.classList.remove('on');
+}
 load();
 applyDetailSize();
+applyCloudModeUI();
 canvasLoop();
 setTimeout(()=>{ probeBackend(true).catch(()=>{}); }, 400);

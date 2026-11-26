@@ -1,0 +1,10 @@
+{
+  "dirs": [
+    "./materials"
+  ],
+  "backend": "http://127.0.0.1:8777",
+  "umiBase": "http://127.0.0.1:1224",
+  "maxFileBytes": 41943040,
+  "searchSnippet": 220,
+  "defaultMaxChars": 60000
+}

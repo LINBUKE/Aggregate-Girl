@@ -1,0 +1,11 @@
+{
+  "umiPath": "",
+  "ai": {
+    "base": "",
+    "key": "",
+    "model": "",
+    "provider": "custom",
+    "temp": 0.7,
+    "maxtok": 4096
+  }
+}
